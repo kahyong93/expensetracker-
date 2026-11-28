@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { PillSelect } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { CURRENCIES, currencyLabel, isCurrencyCode, type CurrencyCode } from "@/lib/money";
-import { monthHref, tabFromPathname } from "@/lib/months";
+import { monthHref, pickMonthKey, splitMonthKey, tabFromPathname } from "@/lib/months";
 import { setCurrencyAction, setRateAction } from "@/server/actions/settings";
 
 /** Header controls (DESIGN_SYSTEM §7.11.3, PRD G3–G7). */
@@ -40,6 +40,14 @@ export function HeaderControls() {
     toast(`Switched to ${key}`);
   };
 
+  const parts = splitMonthKey(monthKey);
+  const years = [...new Set(monthKeys.map((k) => splitMonthKey(k)?.year).filter((y): y is string => !!y))];
+  const monthsInYear = parts ? monthKeys.filter((k) => splitMonthKey(k)?.year === parts.year) : [];
+  const changePart = (change: { month?: string; year?: string }) => {
+    const key = pickMonthKey(monthKeys, monthKey, change);
+    if (key && key !== monthKey) switchMonth(key);
+  };
+
   const changeCurrency = async (code: CurrencyCode) => {
     const res = await mutate({ kind: "setCurrency", code }, () => setCurrencyAction(code));
     if (!res.ok) toast(res.message);
@@ -63,13 +71,35 @@ export function HeaderControls() {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <LayoutToggle />
-      <PillSelect aria-label="Month" value={monthKey} onChange={(e) => switchMonth(e.target.value)}>
-        {monthKeys.map((k) => (
-          <option key={k} value={k}>
-            {k}
-          </option>
-        ))}
-      </PillSelect>
+      {parts ? (
+        <>
+          <PillSelect aria-label="Month" value={parts.month} onChange={(e) => changePart({ month: e.target.value })}>
+            {monthsInYear.map((k) => {
+              const m = splitMonthKey(k)?.month ?? k;
+              return (
+                <option key={k} value={m}>
+                  {m}
+                </option>
+              );
+            })}
+          </PillSelect>
+          <PillSelect aria-label="Year" value={parts.year} onChange={(e) => changePart({ year: e.target.value })}>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {2000 + Number(y)}
+              </option>
+            ))}
+          </PillSelect>
+        </>
+      ) : (
+        <PillSelect aria-label="Month" value={monthKey} onChange={(e) => switchMonth(e.target.value)}>
+          {monthKeys.map((k) => (
+            <option key={k} value={k}>
+              {k}
+            </option>
+          ))}
+        </PillSelect>
+      )}
       <Button variant="outline" size="md" onClick={() => setMonthModal((n) => n + 1)} disabled={!monthKey}>
         + Month
       </Button>

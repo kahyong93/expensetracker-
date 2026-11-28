@@ -6,9 +6,30 @@ import {
   monthKeyOf,
   monthSortIndex,
   nextOf,
+  pickMonthKey,
   sortMonthKeys,
+  splitMonthKey,
   tabFromPathname,
 } from "@/lib/months";
+
+describe("splitMonthKey / pickMonthKey (separate month and year selects)", () => {
+  const keys = ["Oct-24", "Dec-24", "Jan-25", "Mar-25", "Oct-25"];
+  it("splits a key and rejects custom labels", () => {
+    expect(splitMonthKey("Jan-25")).toEqual({ month: "Jan", year: "25" });
+    expect(splitMonthKey("Holiday")).toBeNull();
+  });
+  it("keeps the month when the year changes and that month exists", () => {
+    expect(pickMonthKey(keys, "Oct-24", { year: "25" })).toBe("Oct-25");
+  });
+  it("falls back to the nearest month in the chosen year", () => {
+    expect(pickMonthKey(keys, "Dec-24", { year: "25" })).toBe("Oct-25");
+    expect(pickMonthKey(keys, "Jan-25", { month: "Feb" })).toBe("Jan-25");
+  });
+  it("returns null for a custom label or a year with no months", () => {
+    expect(pickMonthKey(keys, "Holiday", { year: "25" })).toBeNull();
+    expect(pickMonthKey(keys, "Oct-24", { year: "23" })).toBeNull();
+  });
+});
 
 describe("nextOf (PRD §8 next month key)", () => {
   it("moves to the following month in the same year", () => {
