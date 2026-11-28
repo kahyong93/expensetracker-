@@ -49,6 +49,33 @@ export function monthKeyOf(date: Date): string {
   return `${MONTH_NAMES[date.getMonth()]}-${String(date.getFullYear() % 100).padStart(2, "0")}`;
 }
 
+/** "Jan-25" → { month: "Jan", year: "25" }. Custom labels return null. */
+export function splitMonthKey(key: string): { month: string; year: string } | null {
+  const parsed = parseMonthKey(key);
+  return parsed ? { month: MONTH_NAMES[parsed.monthIndex], year: String(parsed.yy).padStart(2, "0") } : null;
+}
+
+/**
+ * The key to open after the month or year select changes. Keeps the other half when that
+ * month exists, otherwise the nearest existing month in the chosen year.
+ */
+export function pickMonthKey(
+  keys: readonly string[],
+  current: string,
+  change: { month?: string; year?: string },
+): string | null {
+  const cur = splitMonthKey(current);
+  if (!cur) return null;
+  const wanted = `${change.month ?? cur.month}-${change.year ?? cur.year}`;
+  const exact = keys.find((k) => k.toLowerCase() === wanted.toLowerCase());
+  if (exact) return exact;
+  const year = change.year ?? cur.year;
+  const inYear = keys.filter((k) => splitMonthKey(k)?.year === year);
+  if (inYear.length === 0) return null;
+  const target = monthSortIndex(wanted);
+  return inYear.reduce((a, b) => (Math.abs(monthSortIndex(b) - target) < Math.abs(monthSortIndex(a) - target) ? b : a));
+}
+
 /** URL segment ↔ key. Keys may contain spaces/& for custom labels, so always encode. */
 export function monthHref(key: string, tab: MonthTab = "dashboard"): string {
   const base = `/m/${encodeURIComponent(key)}`;

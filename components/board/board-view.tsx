@@ -45,6 +45,7 @@ export function BoardView({ type, view }: { type: EntryType; view: ReadyView }) 
 
   const [search, setSearch] = useState("");
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [openColumn, setOpenColumn] = useState<string | null>(null);
   const [categoryModal, setCategoryModal] = useState<CategoryModalState | null>(null);
   const dragId = useRef<string | null>(null);
@@ -144,6 +145,7 @@ export function BoardView({ type, view }: { type: EntryType; view: ReadyView }) 
 
   const endDrag = () => {
     dragId.current = null;
+    setDragging(false);
     setDragOver(null);
   };
 
@@ -175,6 +177,7 @@ export function BoardView({ type, view }: { type: EntryType; view: ReadyView }) 
         onDropEntry={(id) => dropOn(stat, id)}
         onItemDragStart={(id) => {
           dragId.current = id;
+          setDragging(true);
         }}
         onItemDragEnd={endDrag}
         onMove={(entry, name) => moveByName(entry.id, name)}
@@ -187,6 +190,8 @@ export function BoardView({ type, view }: { type: EntryType; view: ReadyView }) 
     );
   };
 
+  // Columns with no entries are hidden, except while dragging (they are the drop targets).
+  const shown = (list: LineStat[]) => (dragging ? list : list.filter((c) => c.count > 0));
   const COLUMN_GRID = "grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] items-start gap-3.5";
   const shareStats = isOut ? columns.filter((s) => s.count > 0) : columns;
   const unassignedColumn = columns.find((s) => s.key === UNASSIGNED_KEY);
@@ -216,10 +221,10 @@ export function BoardView({ type, view }: { type: EntryType; view: ReadyView }) 
                     currency={currency}
                     className="max-w-[420px]"
                   />
-                  <div className={COLUMN_GRID}>{columns.filter((c) => c.sectionId === sec.id).map(renderColumn)}</div>
+                  <div className={COLUMN_GRID}>{shown(columns.filter((c) => c.sectionId === sec.id)).map(renderColumn)}</div>
                 </section>
               ))}
-              {unassignedColumn ? (
+              {unassignedColumn && shown([unassignedColumn]).length > 0 ? (
                 <section aria-label="Unassigned" className="flex flex-col gap-3">
                   <h2 className="m-0 font-heading text-lg font-semibold text-cf-ink-soft">Unassigned</h2>
                   <div className={COLUMN_GRID}>{renderColumn(unassignedColumn)}</div>
@@ -227,7 +232,7 @@ export function BoardView({ type, view }: { type: EntryType; view: ReadyView }) 
               ) : null}
             </div>
           ) : (
-            <div className={COLUMN_GRID}>{columns.map(renderColumn)}</div>
+            <div className={COLUMN_GRID}>{shown(columns).map(renderColumn)}</div>
           )}
         </>
       ) : (
